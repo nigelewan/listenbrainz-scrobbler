@@ -129,3 +129,33 @@ def test_uninstall_refuses_home_manager_agent(agent):
 
     agent.stop.assert_not_called()
     assert agent.plist.exists()
+
+
+def test_restart_kicks_a_loaded_agent(monkeypatch):
+    run = Mock()
+    monkeypatch.setattr('lb_scrobbler.service.loaded', lambda: True)
+    monkeypatch.setattr('lb_scrobbler.service.subprocess.run', run)
+
+    service.restart()
+
+    run.assert_called_once_with(
+        ['launchctl', 'kickstart', '-k', service.TARGET], check=True
+    )
+
+
+def test_restart_requires_a_loaded_agent(monkeypatch):
+    monkeypatch.setattr('lb_scrobbler.service.loaded', lambda: False)
+
+    with pytest.raises(RuntimeError, match='not loaded'):
+        service.restart()
+
+
+def test_start_requires_an_installed_agent(monkeypatch, tmp_path):
+    run = Mock()
+    monkeypatch.setattr('lb_scrobbler.service.loaded', lambda: False)
+    monkeypatch.setattr('lb_scrobbler.service.PLIST', tmp_path / 'missing.plist')
+    monkeypatch.setattr('lb_scrobbler.service.subprocess.run', run)
+
+    with pytest.raises(RuntimeError, match='not installed'):
+        service.start()
+    run.assert_not_called()

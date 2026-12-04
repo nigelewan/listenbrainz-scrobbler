@@ -42,6 +42,10 @@ uv tool upgrade listenbrainz-scrobbler
 lb-scrobbler install
 ```
 
+## Menu bar app
+
+On macOS, `lb-scrobbler menubar install` adds a ♪ menu bar item (and `~/Applications/ListenBrainz Scrobbler.app`) that starts at login. It shows what is playing, whether MusicBrainz IDs were found, and the submission queue, and offers Set Token, Validate Token, Retry, Start/Stop, Restart, and Open Log. The menu bar app only controls the launch agent; it does not observe Music itself. Run `lb-scrobbler menubar` for a foreground session, and `lb-scrobbler menubar uninstall` to remove it.
+
 ## Operation
 
 ```sh

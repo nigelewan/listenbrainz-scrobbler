@@ -51,6 +51,16 @@ def build_parser() -> argparse.ArgumentParser:
         'uninstall', help='Remove the launch agent, retaining queue and token'
     )
     commands.add_parser('retry', help='Retry retained submission failures')
+
+    menubar = commands.add_parser(
+        'menubar', help='Run or install the menu bar app that controls the service'
+    )
+    menubar.add_argument(
+        'action',
+        nargs='?',
+        choices=['install', 'uninstall'],
+        help='Install or remove the app and login agent; omit to run in foreground',
+    )
     return parser
 
 
@@ -98,6 +108,21 @@ def print_status() -> None:
     print(json.dumps(status, ensure_ascii=False, indent=2))
 
 
+def run_menubar(action: str | None) -> None:
+    from . import menubar
+
+    match action:
+        case 'install':
+            menubar.install()
+            print('Menu bar app installed in ~/Applications and set to start at login.')
+        case 'uninstall':
+            menubar.uninstall()
+        case _:
+            from .menubar_ui import run as run_ui
+
+            run_ui()
+
+
 def dispatch(args: argparse.Namespace) -> None:
     match args.command:
         case 'probe':
@@ -115,6 +140,8 @@ def dispatch(args: argparse.Namespace) -> None:
             service.stop()
         case 'uninstall':
             service.uninstall()
+        case 'menubar':
+            run_menubar(args.action)
         case 'retry':
             with closing(Store(service.STATE / service.DATABASE)) as store:
                 store.retry()

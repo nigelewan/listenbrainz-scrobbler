@@ -65,6 +65,20 @@ def stop() -> None:
             time.sleep(0.2)
 
 
+def start() -> None:
+    if loaded():
+        return
+    if not PLIST.exists():
+        raise RuntimeError('Launch agent is not installed. Run lb-scrobbler install.')
+    subprocess.run(['launchctl', 'bootstrap', DOMAIN, str(PLIST)], check=True)
+
+
+def restart() -> None:
+    if not loaded():
+        raise RuntimeError('Launch agent is not loaded')
+    subprocess.run(['launchctl', 'kickstart', '-k', TARGET], check=True)
+
+
 def install(dry_run: bool) -> None:
     if from_nix_store():
         raise RuntimeError(

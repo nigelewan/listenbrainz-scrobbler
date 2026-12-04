@@ -4,6 +4,7 @@
 
 {
   lib,
+  stdenv,
   python313Packages,
 }:
 
@@ -33,7 +34,8 @@ pyPkgs.buildPythonApplication {
     pyPkgs.httpx
     pyPkgs.keyring
     pyPkgs.mutagen
-  ];
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ pyPkgs.rumps ];
 
   nativeCheckInputs = [
     pyPkgs.pytest-cov-stub
