@@ -6,8 +6,11 @@ import select
 import subprocess
 import time
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
+from .mbtags import read_mbids
 from .tracking import Sample
 
 
@@ -15,6 +18,7 @@ class MusicReader:
     def __init__(self) -> None:
         self.process: subprocess.Popen[bytes] | None = None
         self.buffer = bytearray()
+        self.tags: tuple[str, dict[str, Any]] | None = None
 
     def close(self) -> None:
         self.buffer.clear()
@@ -44,7 +48,16 @@ class MusicReader:
                 stderr=subprocess.DEVNULL,
             )
             timeout = 60
-        return parse_sample(self._read_line(timeout))
+        return self.with_mbids(parse_sample(self._read_line(timeout)))
+
+    def with_mbids(self, sample: Sample) -> Sample:
+        """Attach tag identifiers, reading each file once while it keeps playing."""
+        if not sample.path:
+            return sample
+
+        if self.tags is None or self.tags[0] != sample.path:
+            self.tags = (sample.path, read_mbids(sample.path))
+        return replace(sample, mbids=self.tags[1])
 
     def _read_line(self, timeout: float) -> bytes:
         assert self.process is not None and self.process.stdout is not None

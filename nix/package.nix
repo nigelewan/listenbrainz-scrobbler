@@ -32,6 +32,7 @@ pyPkgs.buildPythonApplication {
   dependencies = [
     pyPkgs.httpx
     pyPkgs.keyring
+    pyPkgs.mutagen
   ];
 
   nativeCheckInputs = [

@@ -1,5 +1,15 @@
 ObjC.import('Foundation');
 
+function filePath(track) {
+  // Streamed and cloud-only tracks have no location property.
+  try {
+    const location = track.location();
+    return location ? String(location) : '';
+  } catch (error) {
+    return '';
+  }
+}
+
 function snapshot(music) {
   if (!music.running()) {
     return { state: 'stopped' };
@@ -18,6 +28,7 @@ function snapshot(music) {
     album: track.album() || '',
     duration: Math.max(0, track.duration() || 0),
     position: Math.max(0, music.playerPosition() || 0),
+    path: filePath(track),
   };
 
   // The track can change between reads, which would mix two tracks' metadata.

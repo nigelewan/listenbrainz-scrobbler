@@ -1,6 +1,6 @@
 """Count observed playback, excluding seeks and gaps between observations."""
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from importlib.metadata import version
 from typing import Any, Self
 from uuid import uuid4
@@ -23,6 +23,8 @@ class Sample:
     album: str = ''
     duration: float = 0
     position: float = 0
+    path: str = ''
+    mbids: dict[str, Any] = field(default_factory=dict, compare=False)
 
     def metadata(self) -> dict[str, Any]:
         return {
@@ -30,6 +32,7 @@ class Sample:
             'track_name': self.title,
             'release_name': self.album,
             'additional_info': {
+                **self.mbids,
                 'duration_ms': round(self.duration * 1000),
                 'media_player': 'Apple Music',
                 'submission_client': SUBMISSION_CLIENT,

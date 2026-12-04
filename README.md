@@ -68,6 +68,8 @@ Only playback observed on this Mac is captured. There is no history import or iP
 
 Polling cannot distinguish a natural repeat from manually seeking from the very end to the very beginning. It also cannot identify different recordings with identical title, artist, and album metadata. Track-start timestamps are estimated from the observed position, so seeking before the first observation can skew that estimate. Missing metadata is skipped.
 
+For tracks backed by a local ALAC/AAC (`.m4a`) file, the scrobbler reads the MusicBrainz tags written by Picard and submits `recording_mbid`, `release_mbid`, `artist_mbids`, `release_group_mbid`, and `track_mbid` with each listen and playing-now update. Streamed tracks and untagged files are submitted by name only.
+
 ## Nix / Home Manager
 
 Add a versioned flake input such as `github:hakulab/listenbrainz-scrobbler/v0.4.1`, then import the module in your Home Manager configuration:

@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.13"
-dependencies = ["httpx>=0.28.1", "keyring>=25.7.0"]
+dependencies = ["httpx>=0.28.1", "keyring>=25.7.0", "mutagen>=1.47.0"]
 
 [project.urls]
 Repository = "https://github.com/hakulab/listenbrainz-scrobbler"
@@ -61,4 +61,4 @@ testpaths = ["tests"]
 strict = true
 python_version = "3.13"
 files = ["src"]
-untyped_calls_exclude = ["keyring.backends.macOS"]
+untyped_calls_exclude = ["keyring.backends.macOS", "mutagen.mp4"]
