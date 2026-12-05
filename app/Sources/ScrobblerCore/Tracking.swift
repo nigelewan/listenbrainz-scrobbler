@@ -51,10 +51,12 @@ public struct Sample: Codable, Equatable {
     public var title: String
     public var artist: String
     public var album: String
+    public var genre: String
     public var duration: Double
     public var position: Double
     public var path: String
     public var mbids: MBIDs
+    public var airplay: [String]
 
     public struct Identity: Hashable {
         let title: String
@@ -69,23 +71,27 @@ public struct Sample: Codable, Equatable {
         title: String = "",
         artist: String = "",
         album: String = "",
+        genre: String = "",
         duration: Double = 0,
         position: Double = 0,
         path: String = "",
-        mbids: MBIDs = MBIDs()
+        mbids: MBIDs = MBIDs(),
+        airplay: [String] = []
     ) {
         self.state = state
         self.title = title
         self.artist = artist
         self.album = album
+        self.genre = genre
         self.duration = duration
         self.position = position
         self.path = path
         self.mbids = mbids
+        self.airplay = airplay
     }
 
     enum CodingKeys: String, CodingKey {
-        case state, title, artist, album, duration, position, path, mbids
+        case state, title, artist, album, genre, duration, position, path, mbids, airplay
     }
 
     // Checkpoints written by the Python agent lack newer fields.
@@ -99,6 +105,8 @@ public struct Sample: Codable, Equatable {
         position = try values.decodeIfPresent(Double.self, forKey: .position) ?? 0
         path = try values.decodeIfPresent(String.self, forKey: .path) ?? ""
         mbids = try values.decodeIfPresent(MBIDs.self, forKey: .mbids) ?? MBIDs()
+        genre = try values.decodeIfPresent(String.self, forKey: .genre) ?? ""
+        airplay = try values.decodeIfPresent([String].self, forKey: .airplay) ?? []
     }
 
     public func metadata() -> TrackMetadata {
@@ -112,6 +120,7 @@ public struct Sample: Codable, Equatable {
                 releaseMbid: mbids.releaseMbid,
                 releaseGroupMbid: mbids.releaseGroupMbid,
                 artistMbids: mbids.artistMbids,
+                airplayDevices: airplay.isEmpty ? nil : airplay,
                 durationMs: Int((duration * 1000).rounded(.toNearestOrEven)),
                 mediaPlayer: "Apple Music",
                 submissionClient: submissionClient,
@@ -127,6 +136,7 @@ public struct AdditionalInfo: Codable, Equatable {
     public var releaseMbid: String?
     public var releaseGroupMbid: String?
     public var artistMbids: [String]?
+    public var airplayDevices: [String]?
     public var durationMs: Int
     public var mediaPlayer: String
     public var submissionClient: String
@@ -138,6 +148,7 @@ public struct AdditionalInfo: Codable, Equatable {
         case releaseMbid = "release_mbid"
         case releaseGroupMbid = "release_group_mbid"
         case artistMbids = "artist_mbids"
+        case airplayDevices = "airplay_devices"
         case durationMs = "duration_ms"
         case mediaPlayer = "media_player"
         case submissionClient = "submission_client"
@@ -232,9 +243,11 @@ public struct Session: Codable, Equatable {
 
 public final class Tracker {
     public var session: Session?
+    public var policy: ScrobblePolicy
 
-    public init(session: Session? = nil) {
+    public init(session: Session? = nil, policy: ScrobblePolicy = ScrobblePolicy()) {
         self.session = session
+        self.policy = policy
     }
 
     /// Returns the listen to queue when the current track first qualifies.
@@ -245,7 +258,9 @@ public final class Tracker {
         }
 
         guard current.state == "playing" || current.state == "paused",
-            !current.title.isEmpty, !current.artist.isEmpty, current.duration > 0
+            !current.title.isEmpty, !current.artist.isEmpty,
+            current.duration > 0, current.duration >= policy.minimumDuration,
+            !policy.excludes(current)
         else {
             session = nil
             return nil
@@ -271,7 +286,7 @@ public final class Tracker {
         }
 
         active.advance(current, now: now)
-        let threshold = min(current.duration / 2, listenThresholdCap)
+        let threshold = min(current.duration * policy.thresholdFraction, listenThresholdCap)
         var result: Listen?
         if !active.queued && active.seconds >= threshold {
             active.queued = true

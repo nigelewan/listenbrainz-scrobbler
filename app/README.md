@@ -1,8 +1,8 @@
 # ListenBrainz Scrobbler (Swift menu bar app)
 
 A native replacement for the Python launch agent and menu bar helper. One process observes Music, queues
-listens, and submits them, with a ♪ menu for token setup and controls. It reads MusicBrainz IDs from Picard's
-ALAC tags exactly as the Python version does.
+listens, and submits them. The ♪ menu shows what is playing, and Settings holds everything else. Tracks from
+local ALAC files are submitted with the MusicBrainz IDs Picard wrote into their tags.
 
 Requires macOS 13+ and Swift 5.9+ (Xcode or the Command Line Tools).
 
@@ -10,7 +10,7 @@ Requires macOS 13+ and Swift 5.9+ (Xcode or the Command Line Tools).
 
 ```sh
 cd app
-swift test                       # tracking, store, client, playing-now, MP4 tag tests
+swift test                       # needs full Xcode for XCTest; CI runs it on every push
 scripts/build-app.sh --install   # builds build/ListenBrainz Scrobbler.app and copies it to ~/Applications
 ```
 
@@ -22,18 +22,41 @@ type Code Signing, for example "LB Scrobbler Local"), then:
 SIGN_IDENTITY="LB Scrobbler Local" scripts/build-app.sh --install
 ```
 
+## Menu bar icon
+
+| Icon | Meaning |
+| --- | --- |
+| ♪ | Idle, or scrobbling a track with a recognized MusicBrainz recording ID |
+| ♪ at 60% opacity | Scrobbling a track without a recognized recording ID (streamed or untagged) |
+| ♪ with a slash | Scrobbling is paused |
+| ♪ with lines | A problem needs attention: no token, a Music error, or blocked submissions |
+
+## Settings
+
+- **Launch at login** registers the app as a login item.
+- **ListenBrainz account** validates a token before saving it to the Keychain.
+- **Scrobble tracks after** sets the share of a track that must play, from 20% to 90% in steps of 10. The
+  four-minute cap still applies, matching ListenBrainz's rule of half a track or four minutes.
+- **Minimum track length** (10 seconds, 30 seconds, or 1 minute; default 30 seconds) ignores shorter tracks.
+- **Include AirPlay speaker names** adds the speakers Music is playing to as `airplay_devices` in each listen
+  and playing-now update. ListenBrainz keeps unrecognized `additional_info` fields, but its website does not
+  display them. Listens are public by default, so speaker names are too.
+- **Exclusions** skip tracks by title, album, artist, or genre. A rule matches the whole value, ignoring case,
+  accents, and surrounding spaces. Excluded tracks are neither scrobbled nor shown as playing now.
+
 ## Migrating from the Python agent
 
-The app uses the same state directory, database, and Keychain item, so the queue and token carry over.
-Only one scrobbler may run, so remove the Python agents first:
+The app uses the same state folder and database, so your queue carries over. Its Keychain item and bundle
+identifier changed with the move to the `nge` namespace, so enter your token again in Settings, and allow
+Music Automation when macOS asks.
+
+Only one scrobbler may run. Remove the Python agents first, using the `lb-scrobbler` already installed on your
+Mac, since it knows the old agent labels:
 
 ```sh
-lb-scrobbler menubar uninstall
+lb-scrobbler menubar uninstall   # skip if you never installed the menu bar helper
 lb-scrobbler uninstall
 ```
-
-Then open the app, allow Music Automation when macOS asks, and allow Keychain access to the existing token
-(choose Always Allow). Turn on Launch at Login from the menu.
 
 ## Differences from the Python agent
 

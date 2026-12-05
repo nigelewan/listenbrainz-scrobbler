@@ -10,7 +10,7 @@ struct ScrobblerApp: App {
         MenuBarExtra {
             MenuContent(model: model)
         } label: {
-            Image(systemName: model.summary.alert ? "music.note.list" : "music.note")
+            Image(nsImage: MenuIcon.image(for: model.summary.icon))
         }
         .menuBarExtraStyle(.menu)
     }
@@ -24,25 +24,22 @@ struct MenuContent: View {
         if !model.summary.mbids.isEmpty {
             Text(model.summary.mbids)
         }
+        if !model.summary.output.isEmpty {
+            Text(model.summary.output)
+        }
         Text(model.summary.queue)
         if let notice = model.summary.notice {
             Text(notice)
         }
 
         Divider()
-        Button("Set Token…") { model.setToken() }
-        Button("Validate Token") { model.validateStoredToken() }
-
-        Divider()
-        Button("Retry Failed Submissions") { model.retryFailed() }
+        Button("Settings…") { model.showSettings() }
+            .keyboardShortcut(",")
         Toggle(
             "Pause Scrobbling",
             isOn: Binding(get: { model.paused }, set: { model.setPaused($0) })
         )
-        Toggle(
-            "Launch at Login",
-            isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) })
-        )
+        Button("Retry Failed Submissions") { model.retryFailed() }
 
         Divider()
         Button("Quit") { NSApplication.shared.terminate(nil) }

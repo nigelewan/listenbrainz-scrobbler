@@ -12,6 +12,15 @@ function filePath(track) {
   }
 }
 
+function airplayDevices(music) {
+  // Names of the speakers Music is currently routed to, including this Mac.
+  try {
+    return music.currentAirPlayDevices().map((device) => device.name());
+  } catch (error) {
+    return [];
+  }
+}
+
 function snapshot(music) {
   if (!music.running()) {
     return { state: 'stopped' };
@@ -28,9 +37,11 @@ function snapshot(music) {
     title: track.name() || '',
     artist: track.artist() || '',
     album: track.album() || '',
+    genre: track.genre() || '',
     duration: Math.max(0, track.duration() || 0),
     position: Math.max(0, music.playerPosition() || 0),
     path: filePath(track),
+    airplay: airplayDevices(music),
   };
 
   // The track can change between reads, which would mix two tracks' metadata.

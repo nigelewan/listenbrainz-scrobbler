@@ -6,11 +6,17 @@ import ServiceManagement
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
+    let settings = AppSettings()
+
     @Published var summary = Summary()
     @Published var paused = false
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @Published var tokenMessage = ""
+    @Published var tokenFailed = false
+    @Published var tokenBusy = false
 
     private var engine: Engine?
+    private let settingsWindow = SettingsWindow()
 
     func start() {
         let engine = Engine { [weak self] summary in
@@ -18,10 +24,15 @@ final class AppModel: ObservableObject {
         }
         self.engine = engine
 
+        settings.onChange = { [weak self] in
+            guard let self else { return }
+            self.engine?.setPolicy(self.settings.policy)
+        }
+
         do {
-            try engine.start(token: try Keychain.load())
+            try engine.start(token: try Keychain.load(), policy: settings.policy)
         } catch {
-            show("Cannot start", message(error))
+            alert("Cannot start", message(error))
             NSApplication.shared.terminate(nil)
         }
     }
@@ -31,6 +42,10 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Actions
+
+    func showSettings() {
+        settingsWindow.show(settings: settings, model: self)
+    }
 
     func setPaused(_ value: Bool) {
         paused = value
@@ -42,50 +57,73 @@ final class AppModel: ObservableObject {
             if value { try SMAppService.mainApp.register() }
             else { try SMAppService.mainApp.unregister() }
         } catch {
-            show("Launch at login failed", message(error))
+            alert("Launch at login failed", message(error))
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
-    }
-
-    func setToken() {
-        guard let raw = promptForToken() else { return }
-        let token = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !token.isEmpty else {
-            show("Token not saved", "No token was entered.")
-            return
-        }
-
-        Task {
-            do {
-                let name = try await Task.detached { try validateToken(token) }.value
-                try Keychain.save(token)
-                engine?.replaceToken(token)
-                show("Token saved", "Validated for \(name).")
-            } catch {
-                show("Token not saved", message(error))
-            }
-        }
-    }
-
-    func validateStoredToken() {
-        Task {
-            do {
-                guard let token = try Keychain.load() else {
-                    throw ScrobblerError("No token is saved")
-                }
-                let name = try await Task.detached { try validateToken(token) }.value
-                show("Token is valid", "Signed in as \(name).")
-            } catch {
-                show("Token check failed", message(error))
-            }
-        }
     }
 
     func retryFailed() {
         do {
             try engine?.retryFailed()
         } catch {
-            show("Retry failed", message(error))
+            alert("Retry failed", message(error))
+        }
+    }
+
+    // MARK: - Token
+
+    func refreshTokenStatus() {
+        do {
+            tokenMessage =
+                try Keychain.load() == nil
+                ? "No token is saved." : "A token is saved in the Keychain."
+            tokenFailed = false
+        } catch {
+            tokenMessage = message(error)
+            tokenFailed = true
+        }
+    }
+
+    func saveToken(_ raw: String, onSuccess: @escaping () -> Void) {
+        let token = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty, !tokenBusy else { return }
+
+        tokenBusy = true
+        tokenFailed = false
+        tokenMessage = "Validating…"
+        Task {
+            defer { tokenBusy = false }
+            do {
+                let name = try await Task.detached { try validateToken(token) }.value
+                try Keychain.save(token)
+                engine?.replaceToken(token)
+                tokenMessage = "Saved. Signed in as \(name)."
+                onSuccess()
+            } catch {
+                tokenFailed = true
+                tokenMessage = "Token not saved: \(message(error))"
+            }
+        }
+    }
+
+    func checkStoredToken() {
+        guard !tokenBusy else { return }
+
+        tokenBusy = true
+        tokenFailed = false
+        tokenMessage = "Checking…"
+        Task {
+            defer { tokenBusy = false }
+            do {
+                guard let token = try Keychain.load() else {
+                    throw ScrobblerError("No token is saved")
+                }
+                let name = try await Task.detached { try validateToken(token) }.value
+                tokenMessage = "Valid. Signed in as \(name)."
+            } catch {
+                tokenFailed = true
+                tokenMessage = "Check failed: \(message(error))"
+            }
         }
     }
 
@@ -96,27 +134,11 @@ final class AppModel: ObservableObject {
         (error as? ScrobblerError)?.message ?? "Unexpected error"
     }
 
-    private func show(_ title: String, _ text: String) {
+    private func alert(_ title: String, _ text: String) {
         NSApplication.shared.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        alert.runModal()
-    }
-
-    private func promptForToken() -> String? {
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = "Set ListenBrainz Token"
-        alert.informativeText = "Paste your user token. It is validated, then saved to the Keychain."
-        alert.addButton(withTitle: "Validate and Save")
-        alert.addButton(withTitle: "Cancel")
-
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-
-        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-        return field.stringValue
+        let dialog = NSAlert()
+        dialog.messageText = title
+        dialog.informativeText = text
+        dialog.runModal()
     }
 }

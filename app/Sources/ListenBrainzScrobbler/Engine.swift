@@ -4,10 +4,19 @@ import os
 
 private let logger = Logger(subsystem: "io.github.nge.listenbrainz-scrobbler", category: "engine")
 
+enum IconState: Equatable {
+    case normal
+    /// A track is being scrobbled without a recognized recording MBID.
+    case unrecognized
+    case alert
+    case paused
+}
+
 struct Summary: Equatable {
-    var alert = false
+    var icon = IconState.normal
     var playback = "Starting…"
     var mbids = ""
+    var output = ""
     var queue = ""
     var notice: String?
 }
@@ -25,6 +34,7 @@ final class Engine {
 
     private var lockDescriptor: Int32 = -1
     private var paused = false
+    private var policy = ScrobblePolicy()
     private var tokenPresent = false
     private var monitorDone = DispatchSemaphore(value: 0)
 
@@ -40,7 +50,8 @@ final class Engine {
 
     // MARK: - Lifecycle
 
-    func start(token: String?) throws {
+    func start(token: String?, policy: ScrobblePolicy) throws {
+        setPolicy(policy)
         umask(0o077)
         try FileManager.default.createDirectory(
             at: stateDir, withIntermediateDirectories: true,
@@ -86,6 +97,18 @@ final class Engine {
         flags.lock()
         paused = value
         flags.unlock()
+    }
+
+    func setPolicy(_ value: ScrobblePolicy) {
+        flags.lock()
+        policy = value
+        flags.unlock()
+    }
+
+    private var currentPolicy: ScrobblePolicy {
+        flags.lock()
+        defer { flags.unlock() }
+        return policy
     }
 
     private var isPaused: Bool {
@@ -186,8 +209,14 @@ final class Engine {
     }
 
     private func observe(
-        _ sample: Sample, error: String?, paused: Bool, tracker: Tracker, store: Store
+        _ original: Sample, error: String?, paused: Bool, tracker: Tracker, store: Store
     ) {
+        let policy = currentPolicy
+        tracker.policy = policy
+
+        var sample = original
+        if !policy.includeAirPlay { sample.airplay = [] }
+
         let payload = tracker.observe(sample, now: Date().timeIntervalSince1970)
         playback.update(session: tracker.session, now: monotonic())
         do {
@@ -198,29 +227,47 @@ final class Engine {
         if payload != nil, let id = tracker.session?.id {
             logger.info("Qualified listen \(id, privacy: .public)")
         }
-        publish(sample, error: error, paused: paused, store: store)
+        publish(
+            sample, error: error, paused: paused,
+            scrobbling: tracker.session != nil && sample.state == "playing",
+            policy: policy, store: store)
     }
 
-    private func publish(_ sample: Sample, error: String?, paused: Bool, store: Store) {
+    private func publish(
+        _ sample: Sample, error: String?, paused: Bool, scrobbling: Bool,
+        policy: ScrobblePolicy, store: Store
+    ) {
         let queue = (try? store.status()) ?? QueueStatus()
         var summary = Summary()
+        var alert = false
+
         summary.queue = "Queue: \(queue.pending) pending"
         if queue.blocked > 0 {
             summary.queue += ", \(queue.blocked) blocked"
-            summary.alert = true
+            alert = true
         }
 
         if paused {
             summary.playback = "Scrobbling paused"
         } else if let error {
             summary.playback = "Error: \(error)"
-            summary.alert = true
+            alert = true
         } else if sample.state == "playing" {
-            summary.playback = "Playing: \(sample.artist) – \(sample.title)"
-            if !sample.path.isEmpty {
-                summary.mbids =
-                    sample.mbids.recordingMbid != nil
-                    ? "MusicBrainz IDs: found" : "MusicBrainz IDs: missing"
+            let label = "\(sample.artist) – \(sample.title)"
+            if scrobbling {
+                summary.playback = "Playing: \(label)"
+                if !sample.path.isEmpty {
+                    summary.mbids =
+                        sample.mbids.recordingMbid != nil
+                        ? "MusicBrainz IDs: found" : "MusicBrainz IDs: missing"
+                }
+                if !sample.airplay.isEmpty {
+                    summary.output = "AirPlay: " + sample.airplay.joined(separator: ", ")
+                }
+            } else if policy.excludes(sample) {
+                summary.playback = "Excluded: \(label)"
+            } else {
+                summary.playback = "Not scrobbling: \(label)"
             }
         } else if sample.state == "paused" {
             summary.playback = "Paused"
@@ -229,9 +276,18 @@ final class Engine {
         }
 
         if !hasToken {
-            summary.notice = "No token set — choose Set Token…"
-            summary.alert = true
+            summary.notice = "No token set — open Settings…"
+            alert = true
         }
+
+        if paused {
+            summary.icon = .paused
+        } else if alert {
+            summary.icon = .alert
+        } else if scrobbling && sample.mbids.recordingMbid == nil {
+            summary.icon = .unrecognized
+        }
+
         let result = summary
         DispatchQueue.main.async { self.onUpdate(result) }
     }
