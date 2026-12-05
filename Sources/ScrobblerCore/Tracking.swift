@@ -94,7 +94,7 @@ public struct Sample: Codable, Equatable {
         case state, title, artist, album, genre, duration, position, path, mbids, airplay
     }
 
-    // Checkpoints written by the Python agent lack newer fields.
+    // Checkpoints saved by earlier versions lack newer fields.
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         state = try values.decode(String.self, forKey: .state)

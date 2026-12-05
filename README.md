@@ -3,56 +3,74 @@
 [![CI](https://github.com/nge/listenbrainz-scrobbler/actions/workflows/ci.yml/badge.svg)](https://github.com/nge/listenbrainz-scrobbler/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Automatically submit Apple Music listens on macOS to ListenBrainz, including streamed songs outside your library. Tracks from local ALAC/AAC files are submitted with the MusicBrainz IDs Picard wrote into their tags.
+A macOS menu bar app that submits your Apple Music listens to ListenBrainz, including streamed songs outside your library. Tracks from local ALAC files are submitted with the MusicBrainz IDs Picard wrote into their tags.
 
-## Menu bar app
+One process observes Music, queues listens, and submits them. The ♪ menu shows what is playing, and Settings holds everything else.
 
-The native app in [`app/`](app/README.md) is the supported way to run this. It adds a ♪ menu bar item, a Settings window, and AirPlay speaker metadata.
+Requires macOS 13 or later and Swift 5.9 or later (Xcode or the Command Line Tools).
 
-```sh
-cd app
-scripts/build-app.sh --install
-```
-
-See [`app/README.md`](app/README.md) for building, signing, settings, and migrating from the Python agent.
-
-## Python agent (legacy)
-
-The original background service is still in `src/` and is being replaced by the app. Install it from this repository, not from PyPI:
+## Build and install
 
 ```sh
-git clone https://github.com/nge/listenbrainz-scrobbler.git && cd listenbrainz-scrobbler
-uv tool install --python 3.13 .
-lb-scrobbler install --dry-run
-lb-scrobbler status
+scripts/build-app.sh --install   # builds build/ListenBrainz Scrobbler.app and copies it to ~/Applications
+swift test                       # needs full Xcode for XCTest; CI runs it on every push
 ```
 
-Play a song and allow the background Python process to control Music when macOS asks. If access is denied, enable it in System Settings → Privacy & Security → Automation, then reinstall the agent. After the dry run works, quit other scrobblers to avoid duplicate submissions, then save your [ListenBrainz token](https://listenbrainz.org/settings/) in the login Keychain:
+Open the app, allow Music Automation when macOS asks, then open Settings, paste your [ListenBrainz token](https://listenbrainz.org/settings/), and choose Validate and Save. Turn on Launch at login there too.
+
+By default the app is ad-hoc signed, and macOS forgets its Automation and Keychain approvals after every rebuild. For a stable identity, create a certificate in Keychain Access (Certificate Assistant, Create a Certificate, type Code Signing, for example "LB Scrobbler Local"), then:
 
 ```sh
-lb-scrobbler auth
-lb-scrobbler install
-lb-scrobbler retry       # Retry retained failures after fixing their cause
-lb-scrobbler menubar install   # Optional menu bar helper for the Python agent
+SIGN_IDENTITY="LB Scrobbler Local" scripts/build-app.sh --install
 ```
 
-State and logs live in `~/Library/Application Support/listenbrainz-scrobbler/`. Queued listens are stored there with user-only permissions. The submission token is held separately in the login Keychain under `io.github.nge.listenbrainz-scrobbler`.
+## Menu bar icon
+
+| Icon | Meaning |
+| --- | --- |
+| ♪ | Idle, or scrobbling a track with a recognized MusicBrainz recording ID |
+| ♪ at 60% opacity | Scrobbling a track without a recognized recording ID (streamed or untagged) |
+| ♪ with a slash | Scrobbling is paused |
+| ♪ with lines | A problem needs attention: no token, a Music error, or blocked submissions |
+
+## Settings
+
+- **Launch at login** registers the app as a login item.
+- **ListenBrainz account** validates a token before saving it to the Keychain.
+- **Scrobble tracks after** sets the share of a track that must play, from 20% to 90% in steps of 10. The four-minute cap still applies, matching [ListenBrainz's rule](https://listenbrainz.readthedocs.io/en/latest/users/api/core.html) of half a track or four minutes.
+- **Minimum track length** (10 seconds, 30 seconds, or 1 minute; default 30 seconds) ignores shorter tracks.
+- **Include AirPlay speaker names** adds the speakers Music is playing to as `airplay_devices` in each listen and playing-now update. ListenBrainz keeps unrecognized `additional_info` fields, but its website does not display them. Listens are public by default, so speaker names are too.
+- **Exclusions** skip tracks by title, album, artist, or genre. A rule matches the whole value, ignoring case, accents, and surrounding spaces. Excluded tracks are neither scrobbled nor shown as playing now.
 
 ## Behavior
 
-The current song appears on ListenBrainz as soon as playback is observed. Pausing or stopping playback clears this service's playing-now notification. These temporary updates are not saved as listening history and are discarded when playback changes. If the service is stopped or offline, an existing notification remains until ListenBrainz expires it.
+The current song appears on ListenBrainz as soon as playback is observed. Pausing or stopping playback clears this app's playing-now notification. These temporary updates are not saved as listening history and are discarded when playback changes. If the app is closed or offline, an existing notification remains until ListenBrainz expires it.
 
-A listen is submitted after observing half a track or four minutes of playback, whichever comes first, following [ListenBrainz's submission rule](https://listenbrainz.readthedocs.io/en/latest/users/api/core.html). Pauses, seeks, and observation gaps longer than ten seconds do not contribute listening time. Starting the service halfway through a song does not credit playback it did not observe.
+Pauses, seeks, and observation gaps longer than ten seconds do not contribute listening time. Starting the app halfway through a song does not credit playback it did not observe.
 
-Failed submissions stay queued with their original timestamps. Network and server errors are retried automatically. Inspect other failures with `status`, fix their cause, then run `retry`. After changing the token, run `lb-scrobbler install` to restart a manual installation. A crash during submission can occasionally cause a duplicate listen.
+Failed submissions stay queued with their original timestamps. Network and server errors are retried automatically. Choose Retry Failed Submissions in the menu after fixing the cause of other failures, such as a rejected token. Without a token, listens queue and are submitted once one is set. A crash during submission can occasionally cause a duplicate listen.
+
+State lives in `~/Library/Application Support/listenbrainz-scrobbler/`, with user-only permissions. The token is held in the login Keychain under `io.github.nge.listenbrainz-scrobbler`. Logs go to the unified log:
+
+```sh
+log stream --predicate 'subsystem == "io.github.nge.listenbrainz-scrobbler"'
+```
 
 ## Limits
 
 Only playback observed on this Mac is captured. There is no history import or iPhone synchronization.
 
-Polling cannot distinguish a natural repeat from manually seeking from the very end to the very beginning. It also cannot identify different recordings with identical title, artist, and album metadata. Track-start timestamps are estimated from the observed position, so seeking before the first observation can skew that estimate. Missing metadata is skipped.
+Polling cannot distinguish a natural repeat from manually seeking from the very end to the very beginning. It also cannot identify different recordings with identical title, artist, and album metadata. Track-start timestamps are estimated from the observed position, so seeking before the first observation can skew that estimate. Tracks with missing metadata are skipped.
 
-For tracks backed by a local ALAC/AAC (`.m4a`) file, the scrobbler reads the MusicBrainz tags written by Picard and submits `recording_mbid`, `release_mbid`, `artist_mbids`, `release_group_mbid`, and `track_mbid` with each listen and playing-now update. Streamed tracks and untagged files are submitted by name only.
+## Moving from the Python agent
+
+Earlier versions were a Python background service. This app reads its queue, but not its token or Keychain item, so enter your token again in Settings. Only one scrobbler may run, so remove the old agents first, using the `lb-scrobbler` command still installed on your Mac:
+
+```sh
+lb-scrobbler menubar uninstall   # skip if you never installed the menu bar helper
+lb-scrobbler uninstall
+uv tool uninstall listenbrainz-scrobbler
+```
 
 ## License
 

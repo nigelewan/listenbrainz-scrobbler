@@ -1,24 +1,5 @@
-# Python
-__pycache__/
-.mypy_cache/
-.pytest_cache/
-.ruff_cache/
-.venv/
-/.coverage
-/coverage.xml
-/dist/
-
-# Nix
-.direnv/
-/.pre-commit-config.yaml
-/result
-/result-*
-
-# Local environment
+.build/
+.swiftpm/
+build/
 .DS_Store
 .env
-
-# Assistant local state
-**/.agents/plans/
-**/.claude/agent-memory-local/
-**/.claude/settings.local.json

@@ -28,7 +28,7 @@ enum Value {
     case null
 }
 
-/// SQLite persistence compatible with the Python agent's database, so an existing queue carries over.
+/// SQLite persistence. The schema matches the earlier Python agent's database, so an existing queue carries over.
 /// Each thread must use its own instance.
 public final class Store {
     private var db: OpaquePointer?

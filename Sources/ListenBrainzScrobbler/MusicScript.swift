@@ -1,3 +1,5 @@
+// Written to disk and run by one persistent osascript process. JXA has no Node.js APIs.
+let musicScript = #"""
 ObjC.import('Foundation');
 
 function filePath(track) {
@@ -7,6 +9,15 @@ function filePath(track) {
     return location ? String(location) : '';
   } catch (error) {
     return '';
+  }
+}
+
+function airplayDevices(music) {
+  // Names of the speakers Music is currently routed to, including this Mac.
+  try {
+    return music.currentAirPlayDevices().map((device) => device.name());
+  } catch (error) {
+    return [];
   }
 }
 
@@ -26,9 +37,11 @@ function snapshot(music) {
     title: track.name() || '',
     artist: track.artist() || '',
     album: track.album() || '',
+    genre: track.genre() || '',
     duration: Math.max(0, track.duration() || 0),
     position: Math.max(0, music.playerPosition() || 0),
     path: filePath(track),
+    airplay: airplayDevices(music),
   };
 
   // The track can change between reads, which would mix two tracks' metadata.
@@ -57,7 +70,8 @@ function run() {
 
     const line = $(JSON.stringify(result) + '\n');
     output.writeData(line.dataUsingEncoding($.NSUTF8StringEncoding));
-    // Matches SAMPLE_INTERVAL in tracking.py, which JXA cannot import.
+    // Matches sampleInterval in Tracking.swift, which JXA cannot import.
     delay(2);
   }
 }
+"""#

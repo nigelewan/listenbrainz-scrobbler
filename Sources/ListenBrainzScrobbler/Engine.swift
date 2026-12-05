@@ -21,7 +21,7 @@ struct Summary: Equatable {
     var notice: String?
 }
 
-/// Owns the playback monitor and submission worker, replacing the Python launch agent.
+/// Owns the playback monitor and submission worker.
 final class Engine {
     private let stateDir: URL
     private let databasePath: String
@@ -84,8 +84,8 @@ final class Engine {
         let descriptor = open(path, O_CREAT | O_RDWR, 0o600)
         guard descriptor >= 0, flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
             throw ScrobblerError(
-                "Another scrobbler is running. Remove the Python launch agent first "
-                    + "(lb-scrobbler uninstall)."
+                "Another scrobbler is already running. If it is the old Python agent, "
+                    + "run lb-scrobbler uninstall."
             )
         }
         lockDescriptor = descriptor

@@ -2,7 +2,7 @@ import Foundation
 import ScrobblerCore
 import Security
 
-/// Shares the Python agent's Keychain item, so the saved token carries over.
+/// Stores the ListenBrainz token in the login Keychain.
 enum Keychain {
     static let service = "io.github.nge.listenbrainz-scrobbler"
     static let account = "listenbrainz"

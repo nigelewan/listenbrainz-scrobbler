@@ -147,7 +147,7 @@ final class TrackingTests: XCTestCase {
         XCTAssertEqual(tracker.session?.queued, true)
     }
 
-    func testPythonCheckpointStillDecodes() throws {
+    func testEarlierCheckpointStillDecodes() throws {
         let json = """
             {"id":"abc","sample":{"state":"playing","title":"T","artist":"A","album":"B",\
             "duration":100,"position":4},"observed_at":1000.5,"started_at":996,\
