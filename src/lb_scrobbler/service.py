@@ -11,7 +11,7 @@ from xml.parsers.expat import ExpatError
 from .credentials import load_token
 
 
-LABEL = 'xyz.hakula.listenbrainz-scrobbler'
+LABEL = 'io.github.nge.listenbrainz-scrobbler'
 PLIST = Path.home() / 'Library/LaunchAgents' / f'{LABEL}.plist'
 DOMAIN = f'gui/{os.getuid()}'
 TARGET = f'{DOMAIN}/{LABEL}'

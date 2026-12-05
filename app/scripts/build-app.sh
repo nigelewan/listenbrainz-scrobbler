@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 NAME="ListenBrainz Scrobbler"
 BINARY="ListenBrainzScrobbler"
-IDENTIFIER="xyz.hakula.listenbrainz-scrobbler.app"
+IDENTIFIER="io.github.nge.listenbrainz-scrobbler.app"
 OUT="build/$NAME.app"
 
 swift build -c release

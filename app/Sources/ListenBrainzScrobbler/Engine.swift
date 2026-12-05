@@ -2,7 +2,7 @@ import Foundation
 import ScrobblerCore
 import os
 
-private let logger = Logger(subsystem: "xyz.hakula.listenbrainz-scrobbler", category: "engine")
+private let logger = Logger(subsystem: "io.github.nge.listenbrainz-scrobbler", category: "engine")
 
 struct Summary: Equatable {
     var alert = false

@@ -38,5 +38,5 @@ Then open the app, allow Music Automation when macOS asks, and allow Keychain ac
 ## Differences from the Python agent
 
 - No dry-run mode. Without a token, listens queue and are submitted once a token is set.
-- Logs go to the unified log: `log stream --predicate 'subsystem == "xyz.hakula.listenbrainz-scrobbler"'`.
+- Logs go to the unified log: `log stream --predicate 'subsystem == "io.github.nge.listenbrainz-scrobbler"'`.
 - Status is in memory, not in `status.json`.

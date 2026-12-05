@@ -14,8 +14,8 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/hakulab/listenbrainz-scrobbler"
-Issues = "https://github.com/hakulab/listenbrainz-scrobbler/issues"
+Repository = "https://github.com/nge/listenbrainz-scrobbler"
+Issues = "https://github.com/nge/listenbrainz-scrobbler/issues"
 
 [project.scripts]
 lb-scrobbler = "lb_scrobbler.cli:main"

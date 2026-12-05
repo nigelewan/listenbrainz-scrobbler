@@ -1,7 +1,7 @@
 import Foundation
 import os
 
-private let logger = Logger(subsystem: "xyz.hakula.listenbrainz-scrobbler", category: "client")
+private let logger = Logger(subsystem: "io.github.nge.listenbrainz-scrobbler", category: "client")
 
 public struct HTTPResult {
     public let status: Int

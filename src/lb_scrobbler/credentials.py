@@ -1,6 +1,6 @@
 """Keep the submission token in the user's macOS login Keychain."""
 
-SERVICE = 'xyz.hakula.listenbrainz-scrobbler'
+SERVICE = 'io.github.nge.listenbrainz-scrobbler'
 ACCOUNT = 'listenbrainz'
 
 

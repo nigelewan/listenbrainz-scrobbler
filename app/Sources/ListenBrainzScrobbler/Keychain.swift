@@ -4,7 +4,7 @@ import Security
 
 /// Shares the Python agent's Keychain item, so the saved token carries over.
 enum Keychain {
-    static let service = "xyz.hakula.listenbrainz-scrobbler"
+    static let service = "io.github.nge.listenbrainz-scrobbler"
     static let account = "listenbrainz"
 
     private static var query: [String: Any] {
