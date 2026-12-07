@@ -22,9 +22,9 @@ final class LibraryIndexTests: XCTestCase {
     }
 
     @discardableResult
-    func add(_ resource: String, as name: String) throws -> URL {
+    func add(_ resource: String, ext: String = "m4a", as name: String) throws -> URL {
         let source = try XCTUnwrap(
-            Bundle.module.url(forResource: resource, withExtension: "m4a", subdirectory: "Resources"))
+            Bundle.module.url(forResource: resource, withExtension: ext, subdirectory: "Resources"))
         let destination = root.appendingPathComponent("Artist/Album/\(name)")
         try FileManager.default.copyItem(at: source, to: destination)
         return destination
@@ -49,6 +49,25 @@ final class LibraryIndexTests: XCTestCase {
         XCTAssertEqual(match.ids.artistMbids?.count, 2)
         XCTAssertFalse(match.releaseAmbiguous)
         XCTAssertEqual(store.libraryMatches().count, 1)
+    }
+
+    func testIndexesMP3FilesAlongsideALAC() throws {
+        try add("tagged", as: "one.m4a")
+        try add("tagged-v24", ext: "mp3", as: "two.mp3")
+        try add("tagged-v23", ext: "mp3", as: "three.mp3")
+        try add("untagged", ext: "mp3", as: "four.mp3")
+        let store = try Store(path: databasePath)
+
+        let result = refresh(store)
+
+        XCTAssertEqual(result.files, 4)
+        let matches = store.libraryMatches()
+        XCTAssertEqual(matches.count, 3)
+        XCTAssertEqual(
+            matches["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]?.ids.releaseMbid,
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+        XCTAssertEqual(
+            matches["12121212-1212-4212-8212-121212121212"]?.ids.artistMbids?.count, 2)
     }
 
     func testRescanOnlyReadsChangedFiles() throws {

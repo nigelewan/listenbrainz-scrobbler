@@ -118,7 +118,7 @@ final class MusicReader {
     private func withMBIDs(_ sample: Sample) -> Sample {
         guard !sample.path.isEmpty else { return sample }
         if tags?.path != sample.path {
-            tags = (sample.path, MP4Tags.read(path: sample.path))
+            tags = (sample.path, TrackTags.read(path: sample.path))
         }
         var enriched = sample
         enriched.mbids = tags?.mbids ?? MBIDs()

@@ -16,6 +16,9 @@ let package = Package(
             resources: [
                 .copy("Resources/tagged.m4a"),
                 .copy("Resources/tagged-other-release.m4a"),
+                .copy("Resources/tagged-v24.mp3"),
+                .copy("Resources/tagged-v23.mp3"),
+                .copy("Resources/untagged.mp3"),
                 .copy("Resources/untagged.m4a"),
             ]
         ),

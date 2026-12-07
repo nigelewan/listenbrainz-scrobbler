@@ -3,7 +3,7 @@ import Foundation
 /// Indexes MusicBrainz tags in a music folder, so other sources can look up a track by recording ID.
 /// Results are cached in the database and refreshed only for files whose size or date changed.
 public enum LibraryIndex {
-    static let extensions: Set<String> = ["m4a", "mp4"]
+    static let extensions = TrackTags.extensions
 
     public struct Result: Equatable {
         public var files = 0
@@ -47,7 +47,7 @@ public enum LibraryIndex {
 
             if cached[path] != LibraryFingerprint(mtime: mtime, size: size) {
                 pending.append(
-                    LibraryRow(path: path, mtime: mtime, size: size, mbids: MP4Tags.read(path: path)))
+                    LibraryRow(path: path, mtime: mtime, size: size, mbids: TrackTags.read(path: path)))
                 result.read += 1
             }
             if pending.count >= 200 {

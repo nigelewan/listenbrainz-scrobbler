@@ -3,7 +3,7 @@
 [![CI](https://github.com/nge/listenbrainz-scrobbler/actions/workflows/ci.yml/badge.svg)](https://github.com/nge/listenbrainz-scrobbler/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A macOS menu bar app that submits your Apple Music listens to ListenBrainz, including streamed songs outside your library. Tracks from local ALAC files are submitted with the MusicBrainz IDs Picard wrote into their tags.
+A macOS menu bar app that submits your Apple Music listens to ListenBrainz, including streamed songs outside your library. Tracks from local ALAC and MP3 files are submitted with the MusicBrainz IDs Picard wrote into their tags.
 
 One process observes Music, queues listens, and submits them. The ♪ menu shows what is playing, and Settings holds everything else.
 
@@ -50,7 +50,7 @@ A review window lists every scrobble. Untick any you do not want, then choose Su
 
 - Entries Rockbox marked as skipped start unticked, and entries already submitted or with an invalid time cannot be ticked.
 - Rockbox records the player's local time instead of UTC, so choose the timezone the player's clock was set to. It defaults to this Mac's timezone, and the app remembers your choice.
-- Rockbox logs only one MusicBrainz ID per track, the recording ID, and none for FLAC or Ogg files. To submit the release, release group, track, and artist IDs too, choose your Music library folder in the window. The app indexes the MusicBrainz tags in your `.m4a` files once (later scans read only changed files) and matches log entries to files by recording ID. When one recording appears on several releases in your library, the release is left out rather than guessed. Other formats are not indexed yet.
+- Rockbox logs only one MusicBrainz ID per track, the recording ID, and none for FLAC or Ogg files. To submit the release, release group, track, and artist IDs too, choose your Music library folder in the window. The app indexes the MusicBrainz tags in your files once (later scans read only changed files) and matches log entries to files by recording ID. When one recording appears on several releases in your library, the release is left out rather than guessed. Library files in `.m4a`, `.mp4`, and `.mp3` (ID3v2.3 or v2.4) are indexed. FLAC and other formats are not.
 - Listens are submitted as `Rockbox` listens.
 - The app never changes or deletes the log. It remembers what it sent, so reopening the same log will not offer those entries again.
 
