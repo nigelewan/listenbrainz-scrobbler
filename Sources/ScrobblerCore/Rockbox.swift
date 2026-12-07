@@ -15,6 +15,9 @@ public struct RockboxEntry: Identifiable, Equatable {
     public let timestamp: Int
     public let mbid: String?
 
+    /// Rockbox logs this placeholder artist, with the file path as the title, when a file has no tags.
+    public var hasTags: Bool { artist != "<UNTAGGED>" }
+
     /// Stable across runs and time zone changes, so an entry is never submitted twice.
     public var key: String { "\(timestamp)\t\(artist)\t\(album)\t\(title)" }
 
@@ -93,7 +96,7 @@ public struct RockboxLog {
                     artist: fields[0],
                     album: fields[1],
                     title: fields[2],
-                    trackNumber: Int(fields[3].trimmingCharacters(in: .whitespaces)),
+                    trackNumber: Int(fields[3].trimmingCharacters(in: .whitespaces)).flatMap { $0 > 0 ? $0 : nil },
                     duration: Int(fields[4].trimmingCharacters(in: .whitespaces)) ?? 0,
                     listened: fields[5] == "L",
                     timestamp: timestamp,

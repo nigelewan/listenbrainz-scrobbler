@@ -130,6 +130,9 @@ final class RockboxImportModel: ObservableObject {
             if imported.contains(entry.key) {
                 status = "Already submitted"
                 selectable = false
+            } else if !entry.hasTags {
+                status = "No tags"
+                selectable = false
             } else if entry.listen(in: zone, now: now) == nil {
                 status = "Invalid time"
                 selectable = false

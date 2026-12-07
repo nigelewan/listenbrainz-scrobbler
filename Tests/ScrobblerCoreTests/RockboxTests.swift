@@ -50,6 +50,14 @@ final class RockboxTests: XCTestCase {
         XCTAssertEqual(second.mbid, mbid)
     }
 
+    func testUntaggedFileIsFlaggedAndNegativeTrackNumberDropped() {
+        let entry = RockboxLog.parse("<UNTAGGED>\t\t/Music/x.mp3\t-1\t200\tL\t1579643454").entries[0]
+
+        XCTAssertFalse(entry.hasTags)
+        XCTAssertNil(entry.trackNumber)
+        XCTAssertTrue(RockboxLog.parse(log).entries[0].hasTags)
+    }
+
     func testHeaderCanDeclareUTC() {
         XCTAssertTrue(RockboxLog.parse("#AUDIOSCROBBLER/1.1\n#TZ/UTC\n").declaresUTC)
     }
