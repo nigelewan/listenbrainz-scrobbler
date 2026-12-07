@@ -33,6 +33,7 @@ struct MenuContent: View {
         }
 
         Divider()
+        Button("Submit Rockbox Scrobbles…") { model.showRockboxImport() }
         Button("Settings…") { model.showSettings() }
             .keyboardShortcut(",")
         Toggle(

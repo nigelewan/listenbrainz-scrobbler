@@ -42,6 +42,17 @@ SIGN_IDENTITY="LB Scrobbler Local" scripts/build-app.sh --install
 - **Include AirPlay speaker names** adds the speakers Music is playing to as `airplay_devices` in each listen and playing-now update. ListenBrainz keeps unrecognized `additional_info` fields, but its website does not display them. Listens are public by default, so speaker names are too.
 - **Exclusions** skip tracks by title, album, artist, or genre. A rule matches the whole value, ignoring case, accents, and surrounding spaces. Excluded tracks are neither scrobbled nor shown as playing now.
 
+## Rockbox scrobbles
+
+Choose **Submit Rockbox Scrobbles…** to send the `.scrobbler.log` written by Rockbox's Last.fm plugin. The first time, pick the file with the file chooser (press ⇧⌘. to show hidden files; Rockbox names it `.scrobbler.log` in the player's root). The app remembers the location, and asks again if the player is not mounted.
+
+A review window lists every scrobble. Untick any you do not want, then choose Submit, or Cancel to close without sending anything.
+
+- Entries Rockbox marked as skipped start unticked, and entries already submitted or with an invalid time cannot be ticked.
+- Rockbox records the player's local time instead of UTC, so choose the timezone the player's clock was set to. It defaults to this Mac's timezone, and the app remembers your choice.
+- A MusicBrainz track ID in the log is submitted as the recording MBID. Listens are submitted as `Rockbox` listens.
+- The app never changes or deletes the log. It remembers what it sent, so reopening the same log will not offer those entries again.
+
 ## Behavior
 
 The current song appears on ListenBrainz as soon as playback is observed. Pausing or stopping playback clears this app's playing-now notification. These temporary updates are not saved as listening history and are discarded when playback changes. If the app is closed or offline, an existing notification remains until ListenBrainz expires it.

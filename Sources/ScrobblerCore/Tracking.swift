@@ -137,10 +137,12 @@ public struct AdditionalInfo: Codable, Equatable {
     public var releaseGroupMbid: String?
     public var artistMbids: [String]?
     public var airplayDevices: [String]?
-    public var durationMs: Int
+    public var durationMs: Int?
+    public var tracknumber: Int?
     public var mediaPlayer: String
     public var submissionClient: String
     public var submissionClientVersion: String
+    public var skipped: Bool?
 
     enum CodingKeys: String, CodingKey {
         case recordingMbid = "recording_mbid"
@@ -150,6 +152,8 @@ public struct AdditionalInfo: Codable, Equatable {
         case artistMbids = "artist_mbids"
         case airplayDevices = "airplay_devices"
         case durationMs = "duration_ms"
+        case tracknumber
+        case skipped
         case mediaPlayer = "media_player"
         case submissionClient = "submission_client"
         case submissionClientVersion = "submission_client_version"

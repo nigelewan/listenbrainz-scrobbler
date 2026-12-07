@@ -8,6 +8,8 @@ Count observed playback only. Pauses, seeks, and observation gaps must not manuf
 
 Commit the playback checkpoint and a newly qualified listen in the same SQLite transaction. Changes to tracking or persistence need regression tests for the affected repeat, restart, or interruption behavior. The database schema and state folder (`~/Library/Application Support/listenbrainz-scrobbler/`) match the earlier Python agent so an existing queue carries over, so keep them compatible.
 
+Rockbox import keys each entry by its raw logged timestamp, artist, album, and title, never by the converted time, so changing the timezone cannot cause a resubmission. The importer is read-only for the log file and records accepted batches in the `imported` table.
+
 Only one process may own the tracker. The app holds `run.lock` for its lifetime.
 
 ## Music observation

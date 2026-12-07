@@ -53,6 +53,7 @@ public final class Store {
                 blocked INTEGER NOT NULL DEFAULT 0,
                 error TEXT
             );
+            CREATE TABLE IF NOT EXISTS imported (key TEXT PRIMARY KEY);
             """
         )
     }
@@ -195,5 +196,25 @@ public final class Store {
 
     public func retry() throws {
         try run("UPDATE outbox SET blocked = 0, retry_at = 0 WHERE blocked = 1")
+    }
+
+    // MARK: - Imported scrobble logs
+
+    public func importedKeys() -> Set<String> {
+        guard let rows = try? run("SELECT key FROM imported") else { return [] }
+        return Set(rows.compactMap { Store.text($0.first) })
+    }
+
+    public func markImported(_ keys: [String]) throws {
+        try exec("BEGIN IMMEDIATE")
+        do {
+            for key in keys {
+                try run("INSERT OR IGNORE INTO imported (key) VALUES (?)", [.text(key)])
+            }
+            try exec("COMMIT")
+        } catch {
+            try? exec("ROLLBACK")
+            throw error
+        }
     }
 }

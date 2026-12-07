@@ -42,9 +42,8 @@ final class Engine {
     private var workerDone: DispatchSemaphore?
 
     init(onUpdate: @escaping (Summary) -> Void) {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        stateDir = support.appendingPathComponent("listenbrainz-scrobbler", isDirectory: true)
-        databasePath = stateDir.appendingPathComponent("state.sqlite3").path
+        stateDir = AppPaths.stateDirectory
+        databasePath = AppPaths.databasePath
         self.onUpdate = onUpdate
     }
 

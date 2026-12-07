@@ -17,6 +17,7 @@ final class AppModel: ObservableObject {
 
     private var engine: Engine?
     private let settingsWindow = SettingsWindow()
+    private let rockboxWindow = RockboxImportWindow()
 
     func start() {
         let engine = Engine { [weak self] summary in
@@ -45,6 +46,10 @@ final class AppModel: ObservableObject {
 
     func showSettings() {
         settingsWindow.show(settings: settings, model: self)
+    }
+
+    func showRockboxImport() {
+        rockboxWindow.show()
     }
 
     func setPaused(_ value: Bool) {
