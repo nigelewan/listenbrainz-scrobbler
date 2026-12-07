@@ -54,6 +54,14 @@ public final class Store {
                 error TEXT
             );
             CREATE TABLE IF NOT EXISTS imported (key TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS library (
+                path TEXT PRIMARY KEY,
+                mtime REAL NOT NULL,
+                size INTEGER NOT NULL,
+                recording TEXT,
+                mbids TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS library_recording ON library (recording);
             """
         )
     }
@@ -112,6 +120,14 @@ public final class Store {
     private static func text(_ value: Value?) -> String? {
         if case .text(let string)? = value { return string }
         return nil
+    }
+
+    private static func double(_ value: Value?) -> Double {
+        switch value {
+        case .double(let number)?: return number
+        case .int(let number)?: return Double(number)
+        default: return 0
+        }
     }
 
     private static func int(_ value: Value?) -> Int {
@@ -217,4 +233,111 @@ public final class Store {
             throw error
         }
     }
+
+    // MARK: - Music library cache
+
+    public func libraryFingerprints() -> [String: LibraryFingerprint] {
+        guard let rows = try? run("SELECT path, mtime, size FROM library") else { return [:] }
+        var result: [String: LibraryFingerprint] = [:]
+        for row in rows {
+            if let path = Store.text(row[0]) {
+                result[path] = LibraryFingerprint(mtime: Store.double(row[1]), size: Store.int(row[2]))
+            }
+        }
+        return result
+    }
+
+    public func upsertLibrary(_ rows: [LibraryRow]) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+
+        try exec("BEGIN IMMEDIATE")
+        do {
+            for row in rows {
+                let json = String(decoding: try encoder.encode(row.mbids), as: UTF8.self)
+                try run(
+                    "INSERT OR REPLACE INTO library (path, mtime, size, recording, mbids) VALUES (?, ?, ?, ?, ?)",
+                    [
+                        .text(row.path), .double(row.mtime), .int(Int64(row.size)),
+                        row.mbids.recordingMbid.map { .text($0) } ?? .null, .text(json),
+                    ]
+                )
+            }
+            try exec("COMMIT")
+        } catch {
+            try? exec("ROLLBACK")
+            throw error
+        }
+    }
+
+    public func removeLibrary(_ paths: [String]) throws {
+        try exec("BEGIN IMMEDIATE")
+        do {
+            for path in paths {
+                try run("DELETE FROM library WHERE path = ?", [.text(path)])
+            }
+            try exec("COMMIT")
+        } catch {
+            try? exec("ROLLBACK")
+            throw error
+        }
+    }
+
+    /// Library tags grouped by recording ID. A field is kept only when every file for that recording agrees,
+    /// so a recording on several releases never gets a guessed release.
+    public func libraryMatches() -> [String: LibraryMatch] {
+        guard let rows = try? run("SELECT recording, mbids FROM library WHERE recording IS NOT NULL")
+        else { return [:] }
+
+        var groups: [String: [MBIDs]] = [:]
+        for row in rows {
+            guard let recording = Store.text(row[0]), let text = Store.text(row[1]),
+                let ids = try? JSONDecoder().decode(MBIDs.self, from: Data(text.utf8))
+            else { continue }
+            groups[recording, default: []].append(ids)
+        }
+
+        return groups.mapValues { (candidates: [MBIDs]) -> LibraryMatch in
+            func agreed<T: Equatable>(_ path: KeyPath<MBIDs, T>) -> T? {
+                let first = candidates[0][keyPath: path]
+                return candidates.allSatisfy { $0[keyPath: path] == first } ? first : nil
+            }
+            let release = agreed(\.releaseMbid) ?? nil
+            let anyRelease = candidates.contains { $0.releaseMbid != nil }
+            return LibraryMatch(
+                ids: MBIDs(
+                    recordingMbid: candidates[0].recordingMbid,
+                    trackMbid: agreed(\.trackMbid) ?? nil,
+                    releaseMbid: release,
+                    releaseGroupMbid: agreed(\.releaseGroupMbid) ?? nil,
+                    artistMbids: agreed(\.artistMbids) ?? nil
+                ),
+                releaseAmbiguous: anyRelease && release == nil
+            )
+        }
+    }
+}
+
+public struct LibraryFingerprint: Equatable {
+    public let mtime: Double
+    public let size: Int
+}
+
+public struct LibraryRow: Equatable {
+    public let path: String
+    public let mtime: Double
+    public let size: Int
+    public let mbids: MBIDs
+
+    public init(path: String, mtime: Double, size: Int, mbids: MBIDs) {
+        self.path = path
+        self.mtime = mtime
+        self.size = size
+        self.mbids = mbids
+    }
+}
+
+public struct LibraryMatch: Equatable {
+    public let ids: MBIDs
+    public let releaseAmbiguous: Bool
 }

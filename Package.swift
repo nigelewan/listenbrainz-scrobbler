@@ -15,6 +15,7 @@ let package = Package(
             dependencies: ["ScrobblerCore"],
             resources: [
                 .copy("Resources/tagged.m4a"),
+                .copy("Resources/tagged-other-release.m4a"),
                 .copy("Resources/untagged.m4a"),
             ]
         ),

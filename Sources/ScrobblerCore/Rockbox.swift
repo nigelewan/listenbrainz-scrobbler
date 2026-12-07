@@ -22,7 +22,7 @@ public struct RockboxEntry: Identifiable, Equatable {
     public var key: String { "\(timestamp)\t\(artist)\t\(album)\t\(title)" }
 
     /// The listen as ListenBrainz expects it, or nil if the converted time is not a valid listen time.
-    public func listen(in zone: TimeZone, now: Int) -> Listen? {
+    public func listen(in zone: TimeZone, now: Int, ids: MBIDs? = nil) -> Listen? {
         guard let listenedAt = RockboxLog.utcTimestamp(deviceTimestamp: timestamp, in: zone),
             listenedAt >= earliestListen, listenedAt <= now
         else { return nil }
@@ -34,7 +34,11 @@ public struct RockboxEntry: Identifiable, Equatable {
                 trackName: title,
                 releaseName: album,
                 additionalInfo: AdditionalInfo(
-                    recordingMbid: mbid,
+                    recordingMbid: ids?.recordingMbid ?? mbid,
+                    trackMbid: ids?.trackMbid,
+                    releaseMbid: ids?.releaseMbid,
+                    releaseGroupMbid: ids?.releaseGroupMbid,
+                    artistMbids: ids?.artistMbids,
                     durationMs: duration > 0 ? duration * 1000 : nil,
                     tracknumber: trackNumber,
                     mediaPlayer: "Rockbox",

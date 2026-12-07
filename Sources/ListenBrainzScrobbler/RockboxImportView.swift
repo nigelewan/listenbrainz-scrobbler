@@ -26,6 +26,21 @@ struct RockboxImportView: View {
             }
 
             HStack {
+                Text(model.libraryPath.isEmpty ? "Music library: not set" : "Music library: \(model.libraryPath)")
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Button("Choose Library…") { model.chooseLibrary() }
+                    .disabled(model.submitting)
+                Button("Rescan") { model.refreshLibrary() }
+                    .disabled(model.submitting || model.indexing || model.libraryPath.isEmpty)
+            }
+            if !model.libraryMessage.isEmpty {
+                Text(model.libraryMessage).font(.caption).foregroundColor(.secondary)
+            }
+
+            HStack {
                 Picker("Player clock timezone", selection: $model.timeZoneID) {
                     ForEach(RockboxImportModel.timeZoneIDs, id: \.self) { Text($0).tag($0) }
                 }
@@ -53,6 +68,10 @@ struct RockboxImportView: View {
                 TableColumn("Artist") { row in Text(row.entry.artist) }
                 TableColumn("Title") { row in Text(row.entry.title) }
                 TableColumn("Album") { row in Text(row.entry.album) }
+                TableColumn("MusicBrainz IDs") { row in
+                    Text(row.idStatus).foregroundColor(.secondary)
+                }
+                .width(min: 110, ideal: 150)
                 TableColumn("Status") { row in
                     Text(row.status).foregroundColor(.secondary)
                 }
@@ -73,11 +92,12 @@ struct RockboxImportView: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Submit") { model.submit() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(model.submitting || model.finished || model.selectedCount == 0)
+                    .disabled(
+                        model.submitting || model.indexing || model.finished || model.selectedCount == 0)
             }
         }
         .padding()
-        .frame(minWidth: 800, minHeight: 520)
+        .frame(minWidth: 900, minHeight: 560)
     }
 }
 
@@ -97,7 +117,7 @@ final class RockboxImportWindow {
         created.title = "Submit Rockbox Scrobbles"
         created.styleMask = [.titled, .closable, .resizable]
         created.isReleasedWhenClosed = false
-        created.setContentSize(NSSize(width: 860, height: 560))
+        created.setContentSize(NSSize(width: 960, height: 620))
         created.center()
         model.onClose = { [weak created] in created?.close() }
         window = created

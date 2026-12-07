@@ -9,6 +9,8 @@ final class RockboxImportModel: ObservableObject {
         var selected: Bool
         let status: String
         let selectable: Bool
+        let ids: MBIDs?
+        let idStatus: String
 
         var id: Int { entry.id }
     }
@@ -16,6 +18,7 @@ final class RockboxImportModel: ObservableObject {
     private enum Key {
         static let path = "rockboxLogPath"
         static let timeZone = "rockboxTimeZone"
+        static let library = "rockboxLibraryPath"
     }
 
     static let timeZoneIDs = TimeZone.knownTimeZoneIdentifiers.sorted()
@@ -25,6 +28,9 @@ final class RockboxImportModel: ObservableObject {
     @Published var message = ""
     @Published var failed = false
     @Published var submitting = false
+    @Published var libraryPath = UserDefaults.standard.string(forKey: Key.library) ?? ""
+    @Published var indexing = false
+    @Published var libraryMessage = ""
     @Published var finished = false
     @Published var timeZoneID: String {
         didSet {
@@ -37,6 +43,8 @@ final class RockboxImportModel: ObservableObject {
 
     private var log: RockboxLog?
     private var imported: Set<String> = []
+    private var matches: [String: LibraryMatch] = [:]
+    private var cancelIndexing: StopSignal?
 
     init() {
         let saved = UserDefaults.standard.string(forKey: Key.timeZone)
@@ -56,9 +64,12 @@ final class RockboxImportModel: ObservableObject {
             FileManager.default.fileExists(atPath: saved)
         {
             load(saved)
+            refreshLibrary()
             return true
         }
-        return chooseFile()
+        let chosen = chooseFile()
+        if chosen { refreshLibrary() }
+        return chosen
     }
 
     @discardableResult
@@ -115,6 +126,60 @@ final class RockboxImportModel: ObservableObject {
         }
     }
 
+    // MARK: - Music library
+
+    func chooseLibrary() {
+        let panel = NSOpenPanel()
+        panel.title = "Choose your music library"
+        panel.message = "Pick the folder holding your tagged files. IDs are matched by recording ID."
+        panel.prompt = "Choose"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL =
+            libraryPath.isEmpty
+            ? FileManager.default.urls(for: .musicDirectory, in: .userDomainMask).first
+            : URL(fileURLWithPath: libraryPath)
+
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        libraryPath = url.path
+        UserDefaults.standard.set(url.path, forKey: Key.library)
+        refreshLibrary()
+    }
+
+    func refreshLibrary() {
+        guard !libraryPath.isEmpty, !indexing else { return }
+
+        let root = URL(fileURLWithPath: libraryPath)
+        let stop = StopSignal()
+        cancelIndexing = stop
+        indexing = true
+        libraryMessage = "Indexing library…"
+
+        Task {
+            let outcome = await Task.detached(priority: .utility) {
+                [weak self] () -> (LibraryIndex.Result, [String: LibraryMatch])? in
+                guard let store = try? Store(path: AppPaths.databasePath) else { return nil }
+                let result = LibraryIndex.refresh(root: root, store: store, cancel: stop) { count in
+                    Task { @MainActor in self?.libraryMessage = "Indexing library… \(count) files" }
+                }
+                return (result, store.libraryMatches())
+            }.value
+
+            indexing = false
+            guard let outcome, !outcome.0.cancelled else {
+                if outcome == nil { libraryMessage = "Could not index the library." }
+                return
+            }
+
+            matches = outcome.1
+            libraryMessage = "\(outcome.0.files) library files, \(matches.count) recordings with IDs."
+            rebuild()
+        }
+    }
+
     // MARK: - Rows
 
     private func rebuild() {
@@ -140,8 +205,21 @@ final class RockboxImportModel: ObservableObject {
                 status = "Skipped"
             }
 
+            var ids: MBIDs?
+            var idStatus = "No ID"
+            if let recording = entry.mbid {
+                if let match = matches[recording] {
+                    ids = match.ids
+                    idStatus = match.releaseAmbiguous ? "Library (release unclear)" : "Library"
+                } else {
+                    idStatus = "Log ID only"
+                }
+            }
+
             let selected = selectable && (previous[entry.id] ?? entry.listened)
-            return Row(entry: entry, selected: selected, status: status, selectable: selectable)
+            return Row(
+                entry: entry, selected: selected, status: status, selectable: selectable,
+                ids: ids, idStatus: idStatus)
         }
     }
 
@@ -165,12 +243,14 @@ final class RockboxImportModel: ObservableObject {
     // MARK: - Submit
 
     func submit() {
-        guard !submitting else { return }
+        guard !submitting, !indexing else { return }
 
         let zone = TimeZone(identifier: timeZoneID) ?? .current
         let now = Int(Date().timeIntervalSince1970)
         let items = rows.filter { $0.selected && $0.selectable }.compactMap { row in
-            row.entry.listen(in: zone, now: now).map { ImportItem(key: row.entry.key, listen: $0) }
+            row.entry.listen(in: zone, now: now, ids: row.ids).map {
+                ImportItem(key: row.entry.key, listen: $0)
+            }
         }
         guard !items.isEmpty else { return }
 
@@ -216,6 +296,7 @@ final class RockboxImportModel: ObservableObject {
     }
 
     func close() {
+        cancelIndexing?.set()
         onClose?()
     }
 }

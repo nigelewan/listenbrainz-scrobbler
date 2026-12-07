@@ -50,7 +50,8 @@ A review window lists every scrobble. Untick any you do not want, then choose Su
 
 - Entries Rockbox marked as skipped start unticked, and entries already submitted or with an invalid time cannot be ticked.
 - Rockbox records the player's local time instead of UTC, so choose the timezone the player's clock was set to. It defaults to this Mac's timezone, and the app remembers your choice.
-- A MusicBrainz track ID in the log is submitted as the recording MBID. Listens are submitted as `Rockbox` listens.
+- Rockbox logs only one MusicBrainz ID per track, the recording ID, and none for FLAC or Ogg files. To submit the release, release group, track, and artist IDs too, choose your Music library folder in the window. The app indexes the MusicBrainz tags in your `.m4a` files once (later scans read only changed files) and matches log entries to files by recording ID. When one recording appears on several releases in your library, the release is left out rather than guessed. Other formats are not indexed yet.
+- Listens are submitted as `Rockbox` listens.
 - The app never changes or deletes the log. It remembers what it sent, so reopening the same log will not offer those entries again.
 
 ## Behavior

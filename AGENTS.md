@@ -10,6 +10,8 @@ Commit the playback checkpoint and a newly qualified listen in the same SQLite t
 
 Rockbox import keys each entry by its raw logged timestamp, artist, album, and title, never by the converted time, so changing the timezone cannot cause a resubmission. The importer is read-only for the log file and records accepted batches in the `imported` table.
 
+The library index caches tags by path, size, and modification date in the `library` table. Merge IDs by recording only where every file agrees, so a recording on several releases never receives a guessed release.
+
 Only one process may own the tracker. The app holds `run.lock` for its lifetime.
 
 ## Music observation
